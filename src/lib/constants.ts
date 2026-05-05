@@ -1,4 +1,4 @@
-import { Edge, MarkerType, Node } from 'reactflow';
+import { type Edge, MarkerType, type Node } from '@xyflow/react';
 
 export type CaseNodeData = {
   label: string;
@@ -6,6 +6,7 @@ export type CaseNodeData = {
   description?: string;
   precedent?: string;
   amendment?: string;
+  actionSuggested?: string;
 };
 
 export const initialNodes: Node<CaseNodeData>[] = [
