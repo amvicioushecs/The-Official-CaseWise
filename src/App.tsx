@@ -8,14 +8,16 @@ import {
 } from 'reactflow';
 import CaseCanvas from './components/CaseCanvas';
 import { Shield, FileText, Info, AlertTriangle, Search, Loader2 } from 'lucide-react';
-import { initialNodes, initialEdges } from './lib/constants';
+import { initialNodes, initialEdges, CaseNodeData } from './lib/constants';
 import { auditText } from './lib/gemini';
+import { runDeterministicAudit } from './lib/auditEngine';
+import { Node, Edge } from 'reactflow';
 
 function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [auditInput, setAuditInput] = useState('');
   const [isAuditing, setIsAuditing] = useState(false);
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [nodes, setNodes, onNodesChange] = useNodesState<CaseNodeData>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
   const onConnect = useCallback(
@@ -27,56 +29,79 @@ function App() {
     if (!auditInput.trim()) return;
     
     setIsAuditing(true);
-    const result = await auditText(auditInput);
     
-    if (result) {
-      const sourceId = `s-${Date.now()}`;
-      const violationId = `v-${Date.now()}`;
-      
-      const newNode = {
-        id: sourceId,
-        type: 'source',
-        data: { label: auditInput, source: 'User Audit Input' },
-        position: { x: Math.random() * 400 + 400, y: Math.random() * 400 },
-      };
+    // 1. Run Deterministic Audit First
+    const deterministicFindings = runDeterministicAudit(auditInput);
+    
+    // 2. Run Gemini Audit for Context
+    const aiResult = await auditText(auditInput);
+    
+    const sourceId = `s-${Date.now()}`;
+    const newNode: Node<CaseNodeData> = {
+      id: sourceId,
+      type: 'source',
+      data: { label: auditInput, source: 'User Audit Input' },
+      position: { x: Math.random() * 400 + 400, y: Math.random() * 400 },
+    };
+    
+    let nodesToAdd: Node<CaseNodeData>[] = [newNode];
+    let edgesToAdd: Edge[] = [];
 
-      const violationNode = {
+    // Prioritize Deterministic Findings
+    if (deterministicFindings.length > 0) {
+      deterministicFindings.forEach((finding, index) => {
+        const violationId = `v-${Date.now()}-${index}`;
+        const vNode: Node<CaseNodeData> = {
+          id: violationId,
+          type: 'violation',
+          data: { 
+            label: finding.violation_detected, 
+            precedent: finding.precedent_reference,
+            amendment: finding.amendment
+          },
+          position: { x: newNode.position.x + (index * 50), y: newNode.position.y + 200 + (index * 20) },
+        };
+        
+        nodesToAdd.push(vNode);
+        edgesToAdd.push({
+          id: `e-${sourceId}-${violationId}`,
+          source: sourceId,
+          target: violationId,
+          animated: true,
+          label: 'ROOT CODE VIOLATION',
+          style: { stroke: '#E11D48', strokeWidth: 3 },
+          markerEnd: { type: MarkerType.ArrowClosed, color: '#E11D48' }
+        });
+      });
+    } else if (aiResult) {
+      // Fallback to AI results if no deterministic match
+      const violationId = `v-ai-${Date.now()}`;
+      const vNode: Node<CaseNodeData> = {
         id: violationId,
         type: 'violation',
         data: { 
-          label: result.violationType, 
-          precedent: result.precedent,
-          amendment: result.amendment
+          label: aiResult.violationType, 
+          precedent: aiResult.precedent,
+          amendment: aiResult.amendment
         },
         position: { x: newNode.position.x + 50, y: newNode.position.y + 200 },
       };
-
-      const newEdge = {
+      
+      nodesToAdd.push(vNode);
+      edgesToAdd.push({
         id: `e-${sourceId}-${violationId}`,
         source: sourceId,
         target: violationId,
         animated: true,
-        label: 'Detected Breach',
+        label: 'Detected Breach (AI)',
         style: { stroke: '#E11D48', strokeWidth: 2 },
         markerEnd: { type: MarkerType.ArrowClosed, color: '#E11D48' }
-      };
-
-      setNodes((nds) => nds.concat(newNode, violationNode));
-      setEdges((eds) => eds.concat(newEdge));
-      setAuditInput('');
-    } else {
-      // Just add the source node if no violation found
-      const sourceId = `s-${Date.now()}`;
-      const newNode = {
-        id: sourceId,
-        type: 'source',
-        data: { label: auditInput, source: 'User Audit Input' },
-        position: { x: Math.random() * 400 + 400, y: Math.random() * 400 },
-      };
-      setNodes((nds) => nds.concat(newNode));
-      setAuditInput('');
+      });
     }
-    
+
+    setNodes((nds) => nds.concat(nodesToAdd));
+    setEdges((eds) => eds.concat(edgesToAdd));
+    setAuditInput('');
     setIsAuditing(false);
   };
 
@@ -85,12 +110,12 @@ function App() {
       {/* Sidebar */}
       {isSidebarOpen && (
         <div className="w-80 h-full bg-white border-r-2 border-black flex flex-col z-20">
-          <div className="p-6 border-b-2 border-black bg-black text-white">
-            <h1 className="text-2xl font-black tracking-tighter uppercase italic">CaseWise</h1>
+          <div className="p-6 border-b-2 border-black text-white" style={{ backgroundColor: '#38405f' }}>
+            <h1 className="text-2xl font-black tracking-tighter uppercase italic" style={{ color: '#a69a9a' }}>CaseWise</h1>
             <p className="text-[10px] text-gray-400 mt-1 uppercase tracking-widest font-bold">Relational Intelligence Engine</p>
           </div>
           
-          <div className="flex-1 overflow-y-auto p-4 space-y-6">
+          <div className="flex-1 overflow-y-auto p-4 space-y-6" style={{ backgroundColor: '#cdcbc4', borderColor: '#807f79' }}>
             <section>
               <h2 className="text-xs font-black uppercase tracking-widest text-gray-500 mb-3 flex items-center gap-2">
                 <Search size={14} /> Audit New Snippet
@@ -105,7 +130,8 @@ function App() {
                 <button 
                   onClick={handleAudit}
                   disabled={isAuditing}
-                  className="w-full p-2 bg-black text-white border-2 border-black hover:bg-gray-800 disabled:bg-gray-500 transition-colors text-xs font-black uppercase flex items-center justify-center gap-2"
+                  className="w-full p-2 text-white border-2 border-black hover:bg-gray-800 disabled:bg-gray-500 transition-colors text-xs font-black uppercase flex items-center justify-center gap-2"
+                  style={{ backgroundColor: '#67676a' }}
                 >
                   {isAuditing ? <Loader2 size={14} className="animate-spin" /> : null}
                   {isAuditing ? 'Auditing...' : 'Run Constitutional Audit'}
@@ -148,7 +174,7 @@ function App() {
             </section>
           </div>
 
-          <div className="p-4 border-t-2 border-black bg-gray-50">
+          <div className="p-4 border-t-2 border-black" style={{ backgroundColor: '#384162' }}>
             <div className="flex items-center gap-2 text-red-600 font-bold text-xs uppercase">
               <AlertTriangle size={14} /> {nodes.filter(n => n.type === 'violation').length} Breaches Detected
             </div>

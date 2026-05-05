@@ -40,7 +40,7 @@ export default function CaseCanvas({
   onConnect 
 }: CaseCanvasProps) {
   return (
-    <div className="w-full h-full bg-[#F9FAFB]">
+    <div className="w-full h-full" style={{ backgroundColor: '#efebe3', borderColor: '#e3e6eb' }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -50,7 +50,7 @@ export default function CaseCanvas({
         nodeTypes={nodeTypes}
         fitView
       >
-        <Background color="#ccc" gap={20} variant={BackgroundVariant.Dots} />
+        <Background color="#8c8a82" gap={20} variant={BackgroundVariant.Dots} />
         <Controls showInteractive={false} className="!border-2 !border-black !shadow-none !rounded-none overflow-hidden" />
         <MiniMap 
           nodeStrokeWidth={3} 

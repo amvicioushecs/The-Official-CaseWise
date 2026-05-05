@@ -1,6 +1,6 @@
 {
   "name": "CaseWise",
-  "description": "Infinite Canvas for Constitutional Audits and Relational Intelligence in Caselaw.",
+  "description": "Deterministic Audit Engine and Infinite Canvas for Constitutional and Administrative Law Analysis.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["AI Audit", "Interactive Canvas", "Root Code Verification"]
 }

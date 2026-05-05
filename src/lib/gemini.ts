@@ -22,10 +22,12 @@ export async function auditText(text: string): Promise<AuditResult | null> {
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: `Analyze the following legal text for potential constitutional violations (e.g., 4th, 5th, 6th, 7th Amendments). 
-      Identify if there's an "unlawful action" or "red flag."
+      contents: `You are the CaseWise Audit Engine. Analyze the legal text for:
+      1. Constitutional Violations (4th, 5th, 6th, 7th, 8th, 2nd Amendments)
+      2. Administrative Overreach (Unauthorized agency action, Chevron-style deference, exhaustion of remedies traps)
+      3. Procedural Integrity (Judicial fact-weighing, lack of confrontation)
       
-      Text: "${text}"`,
+      Text to Audit: "${text}"`,
       config: {
         responseMimeType: "application/json",
         responseSchema: {
